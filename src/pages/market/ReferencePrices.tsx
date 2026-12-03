@@ -47,8 +47,8 @@ export default function MarketReferencePrices(){
     {filtered.length?<div className="ref-grid">{filtered.map(record=><article className="ref-card" key={record.id}>
       <div className="ref-card-main"><div className="ref-product-image">{record.imageUrl?<img src={record.imageUrl} alt={record.name} loading="lazy" onError={e=>{e.currentTarget.style.display='none'}}/>:<div className="ref-image-placeholder"><PackageOpen size={27}/></div>}</div>
         <div className="ref-product-info"><h2 title={record.name}>{record.name}</h2><div className="ref-category-line">{record.category&&<span className="ref-category" style={{'--ref-cat':categoryColor(record.category)} as CSSProperties}>{record.category}</span>}{record.subcategory&&<span className="ref-subcategory" title={record.subcategory}>{record.subcategory}</span>}</div>
-          <div className="ref-meta"><span><Store size={14}/>{record.store}</span><span><CalendarDays size={14}/>{dateLabel(record.date)}</span></div>
-        </div><strong className="ref-price">{brl(record.price)}</strong>
+          <div className="ref-meta"><span><Store size={14}/>{record.store}</span><span><CalendarDays size={14}/>{dateLabel(record.date)}</span></div><strong className="ref-price">{brl(record.price)}</strong>
+        </div>
       </div>
       <div className="ref-card-actions"><span><MapPin size={13}/>Preço anotado manualmente</span><div><button className="ib" title="Editar registro" aria-label={`Editar ${record.name}`} onClick={()=>openEdit(record.id)}><Pencil size={16}/></button><button className="ib danger" title="Excluir registro" aria-label={`Excluir ${record.name}`} onClick={()=>setDeleteId(record.id)}><Trash2 size={16}/></button></div></div>
     </article>)}</div>:<div className="ref-empty"><div><PackageOpen size={25}/></div><h2>{records.length?'Nenhum preço encontrado':'Seu catálogo ainda está vazio'}</h2><p>{records.length?'Tente ajustar a busca ou os filtros.':'Registre manualmente o primeiro preço que encontrar no mercado.'}</p>{!records.length&&<button className="btn" onClick={openNew}><Plus size={16}/>Adicionar primeiro preço</button>}</div>}
