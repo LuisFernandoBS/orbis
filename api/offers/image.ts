@@ -2,8 +2,8 @@ import {createClient} from '@supabase/supabase-js';
 import {lookup} from 'node:dns/promises';
 import {isIP} from 'node:net';
 
-const allowedStoreHosts=['shopee.com.br','shopee.com','shopee.sg','shp.ee','shope.ee','mercadolivre.com.br','mercadolivre.com','mercadolibre.com','meli.la','amazon.com.br','amazon.com','amzn.to'];
-const allowedImageHosts=['susercontent.com','mlstatic.com','media-amazon.com','ssl-images-amazon.com','images-amazon.com','amazon.com'];
+const allowedStoreHosts=['atacadao.com.br','shopee.com.br','shopee.com','shopee.sg','shp.ee','shope.ee','mercadolivre.com.br','mercadolivre.com','mercadolibre.com','meli.la','amazon.com.br','amazon.com','amzn.to'];
+const allowedImageHosts=['atacadao.com.br','atacadaobr.vtexassets.com','susercontent.com','mlstatic.com','media-amazon.com','ssl-images-amazon.com','images-amazon.com','amazon.com'];
 const isAllowedHost=(host:string,domains:string[])=>domains.some(domain=>host===domain||host.endsWith('.'+domain));
 const isStoreHost=(host:string)=>isAllowedHost(host,allowedStoreHosts);
 const isImageHost=(host:string)=>isAllowedHost(host,allowedImageHosts);
@@ -71,6 +71,7 @@ export default async function handler(req:any,res:any){
     const parsePrice=(value:string|undefined):number|undefined=>{if(!value)return undefined;let normalized=value.replace(/[^\d.,-]/g,'');if(!normalized)return undefined;if(/,\d{1,2}$/.test(normalized))normalized=normalized.replace(/\./g,'').replace(',','.');else normalized=normalized.replace(/,/g,'');const price=Number(normalized);return Number.isFinite(price)&&price>0?price:undefined};
     const metaCurrency=meta('product:price:currency','og:price:currency')?.toUpperCase();const brazilStore=/\.(com\.br|br)$/.test(pageUrl.hostname)||['shopee.com.br','mercadolivre.com.br'].some(domain=>pageUrl.hostname.endsWith(domain));
     let productName=meta('og:title','twitter:title','product:name','name');let productPrice=(metaCurrency==='BRL'||(!metaCurrency&&brazilStore))?parsePrice(meta('product:price:amount','og:price:amount')):undefined;
+    const productStore=pageUrl.hostname.endsWith('atacadao.com.br')?'Atacad\u00e3o':pageUrl.hostname.includes('shopee')||pageUrl.hostname==='shp.ee'||pageUrl.hostname==='shope.ee'?'Shopee':pageUrl.hostname.includes('mercadolivre')||pageUrl.hostname.includes('mercadolibre')||pageUrl.hostname==='meli.la'?'Mercado Livre':pageUrl.hostname.includes('amazon')||pageUrl.hostname==='amzn.to'?'Amazon':undefined;
     const isBrl=(currency?:string)=>currency?.toUpperCase()==='BRL'||(!currency&&brazilStore);
     const candidates:string[]=[];
     for(const tag of tags){const key=(attr(tag,'property')||attr(tag,'name')||attr(tag,'itemprop')||'').toLowerCase();if(['og:image','og:image:secure_url','twitter:image','image'].includes(key)){const value=attr(tag,'content');if(value)candidates.push(decode(value))}}
@@ -82,13 +83,13 @@ export default async function handler(req:any,res:any){
     for(const match of html.matchAll(/"(?:mainImage|main_image|imageUrl|image_url|cover_image_url)"\s*:\s*"((?:https?:\\?\/\\?\/)[^"]+)"/gi))candidates.push(decode(match[1]));
     const image=candidates.find(value=>{try{safeUrl(new URL(value,pageUrl).toString());return true}catch{return false}});
     if(!productName){const title=html.match(/<title[^>]*>(.*?)<\/title>/i)?.[1];if(title)productName=textValue(title)}
-    if(productName)productName=productName.replace(' | Amazon.com.br','').replace(' | Amazon','').replace(' | Mercado Livre','').replace(' | Shopee Brasil','').trim().slice(0,180);
+    if(productName){productName=productName.replace(' | Amazon.com.br','').replace(' | Amazon','').replace(' | Mercado Livre','').replace(' | Shopee Brasil','').replace(' | Atacad\u00e3o','').trim().slice(0,180);if(productStore&&productName.toLowerCase()===productStore.toLowerCase())productName=undefined}
     let storedImageUrl:string|undefined;
     if(image){const imageUrl=safeUrl(new URL(image,pageUrl).toString());const imageController=new AbortController();const imageTimer=setTimeout(()=>imageController.abort(),8000);try{
       let response=await fetch(imageUrl,{redirect:'manual',signal:imageController.signal,headers:{'User-Agent':'Mozilla/5.0 (compatible; OrbisOfferPreview/1.0)','Accept':'image/avif,image/webp,image/*,*/*;q=0.8','Referer':pageUrl.origin+'/'}});
       if(response.status>=300&&response.status<400){const loc=response.headers.get('location');if(!loc)throw new Error('redirect');const redirected=safeUrl(new URL(loc,imageUrl).toString());response=await fetch(redirected,{redirect:'manual',signal:imageController.signal,headers:{'User-Agent':'Mozilla/5.0 (compatible; OrbisOfferPreview/1.0)','Accept':'image/*,*/*;q=0.8','Referer':pageUrl.origin+'/'}})}
       if(!response.ok)throw new Error('image');const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();if(!['image/jpeg','image/png','image/webp'].includes(type))throw new Error('format');const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length>5_000_000)throw new Error('size');const ext=type==='image/webp'?'webp':type==='image/png'?'png':'jpg';const path=user.id+'/'+crypto.randomUUID()+'.'+ext;const {error:uploadError}=await supabase.storage.from('offer-images').upload(path,bytes,{contentType:type,upsert:false});if(uploadError)throw uploadError;storedImageUrl=supabase.storage.from('offer-images').getPublicUrl(path).data.publicUrl;
     }catch{storedImageUrl=undefined}finally{clearTimeout(imageTimer)}}
-    return res.status(200).json({imageUrl:storedImageUrl,productName,price:productPrice});
+    return res.status(200).json({imageUrl:storedImageUrl,productName,price:productPrice,store:productStore});
   }catch{return res.status(422).json({error:'Não foi possível obter a imagem. Você pode adicioná-la manualmente.'})}
 }
