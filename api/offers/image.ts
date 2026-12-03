@@ -1,4 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
+import {lookup} from 'node:dns/promises';
+import {isIP} from 'node:net';
 
 const allowedStoreHosts=['shopee.com.br','shopee.com','shopee.sg','shp.ee','shope.ee','mercadolivre.com.br','mercadolivre.com','mercadolibre.com','meli.la','amazon.com.br','amazon.com','amzn.to'];
 const allowedImageHosts=['susercontent.com','mlstatic.com','media-amazon.com','ssl-images-amazon.com','images-amazon.com','amazon.com'];
@@ -7,6 +9,20 @@ const isStoreHost=(host:string)=>isAllowedHost(host,allowedStoreHosts);
 const isImageHost=(host:string)=>isAllowedHost(host,allowedImageHosts);
 const isPublicHost=(host:string)=>!(/^(localhost|.*\.local)$/i.test(host)||/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)||host==='::1'||host.startsWith('fc')||host.startsWith('fe80'));
 const safeUrl=(value:string,store=false)=>{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||(u.port&&u.port!=='443')||!isPublicHost(u.hostname)||!(store?isStoreHost(u.hostname):isImageHost(u.hostname)))throw new Error('URL nao permitida');return u};
+const isPublicAddress=(address:string)=>{
+  const version=isIP(address);
+  if(version===4){const [a,b,c]=address.split('.').map(Number);return !(a===0||a===10||a===127||a>=224||(a===100&&b>=64&&b<=127)||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&(b===168||b===0||b===2||b===88&&c===99))||(a===198&&(b===18||b===19||b===51&&c===100))||(a===203&&b===0&&c===113))}
+  if(version===6){const value=address.toLowerCase();if(value.startsWith('::ffff:'))return false;const first=parseInt(value.split(':')[0]||'0',16);return first>=0x2000&&first<=0x3fff&&!value.startsWith('2001:db8:')}
+  return false;
+};
+const publicImageUrl=async(value:string)=>{
+  const url=new URL(value);if(url.protocol!=='https:'||url.username||url.password||(url.port&&url.port!=='443'))throw new Error('Use um link HTTPS publico para a imagem.');
+  const hostname=url.hostname.replace(/^\[|\]$/g,'');let addresses:string[];
+  if(isIP(hostname))addresses=[hostname];else{let timeout:ReturnType<typeof setTimeout>|undefined;try{const resolved=await Promise.race([lookup(hostname,{all:true,verbatim:true}),new Promise<never>((_,reject)=>{timeout=setTimeout(()=>reject(new Error('dns timeout')),3000)})]);addresses=resolved.map(item=>item.address)}finally{if(timeout)clearTimeout(timeout)}}
+  if(!addresses.length||!addresses.every(isPublicAddress))throw new Error('Este link nao pode ser acessado por seguranca.');return url;
+};
+const readImageBody=async(response:Response,maxBytes:number)=>{if(!response.body)throw new Error('Imagem vazia.');const reader=response.body.getReader();const chunks:Uint8Array[]=[];let length=0;while(true){const {done,value}=await reader.read();if(done)break;if(value){length+=value.length;if(length>maxBytes){await reader.cancel();throw new Error('Imagem maior que 5 MB.')}chunks.push(value)}}const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}return bytes};
+const isImageBytes=(bytes:Uint8Array,type:string)=>type==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:type==='image/png'?bytes.slice(0,8).join(',')==='137,80,78,71,13,10,26,10':type==='image/webp'?String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP':false;
 
 export default async function handler(req:any,res:any){
   if(req.method!=='POST')return res.status(405).json({error:'Método não permitido'});
@@ -28,15 +44,16 @@ export default async function handler(req:any,res:any){
       return res.status(200).json({imageUrl:supabase.storage.from('offer-images').getPublicUrl(path).data.publicUrl});
     }
     if(typeof body.imageUrl==='string'){
-      const sourceUrl=safeUrl(body.imageUrl);const imageController=new AbortController();const imageTimer=setTimeout(()=>imageController.abort(),8000);
+      if(body.imageUrl.length>2048)return res.status(413).json({error:'O link da imagem e muito longo.'});
+      const imageController=new AbortController();const imageTimer=setTimeout(()=>imageController.abort(),12000);
       try{
-        let response=await fetch(sourceUrl,{redirect:'manual',signal:imageController.signal});
-        if(response.status>=300&&response.status<400){const location=response.headers.get('location');if(!location)return res.status(422).json({error:'Link da imagem indisponível.'});const redirected=safeUrl(new URL(location,sourceUrl).toString());response=await fetch(redirected,{redirect:'manual',signal:imageController.signal})}
-        if(!response.ok)return res.status(422).json({error:'Nao foi possivel baixar essa imagem.'});const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();if(!['image/jpeg','image/png','image/webp'].includes(type))return res.status(415).json({error:'O link precisa apontar para uma imagem JPG, PNG ou WebP.'});
-        const bytes=new Uint8Array(await response.arrayBuffer());if(!bytes.length||bytes.length>5_000_000)return res.status(413).json({error:'A imagem deve ter até 5 MB.'});const ext=type==='image/webp'?'webp':type==='image/png'?'png':'jpg';const path=`${user.id}/${crypto.randomUUID()}.${ext}`;
-        const {error:uploadError}=await supabase.storage.from('offer-images').upload(path,bytes,{contentType:type,upsert:false});if(uploadError)return res.status(500).json({error:'Não foi possível salvar a imagem no Storage.'});
+        let sourceUrl=await publicImageUrl(body.imageUrl);let response:Response;let redirects=0;
+        while(true){response=await fetch(sourceUrl,{redirect:'manual',signal:imageController.signal,headers:{Accept:'image/avif,image/webp,image/png,image/jpeg'}});if(response.status<300||response.status>=400)break;const location=response.headers.get('location');if(!location||redirects++>=3)return res.status(422).json({error:'O link da imagem redirecionou para um destino indisponivel.'});sourceUrl=await publicImageUrl(new URL(location,sourceUrl).toString())}
+        if(!response.ok)return res.status(422).json({error:'Nao foi possivel baixar uma imagem deste link.'});const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();if(!['image/jpeg','image/png','image/webp'].includes(type))return res.status(415).json({error:'Use um link direto de imagem JPG, PNG ou WebP.'});
+        const bytes=await readImageBody(response,5_000_000);if(!isImageBytes(bytes,type))return res.status(415).json({error:'O arquivo baixado nao corresponde a uma imagem valida.'});const ext=type==='image/webp'?'webp':type==='image/png'?'png':'jpg';const path=`${user.id}/${crypto.randomUUID()}.${ext}`;
+        const {error:uploadError}=await supabase.storage.from('offer-images').upload(path,bytes,{contentType:type,upsert:false});if(uploadError)return res.status(500).json({error:'Nao foi possivel salvar a imagem no Storage.'});
         return res.status(200).json({imageUrl:supabase.storage.from('offer-images').getPublicUrl(path).data.publicUrl});
-      }finally{clearTimeout(imageTimer)}
+      }catch(error){const message=imageController.signal.aborted?'Tempo limite ao baixar a imagem. Tente um link direto.':error instanceof Error?error.message:'Nao foi possivel obter a imagem.';return res.status(422).json({error:message})}finally{clearTimeout(imageTimer)}
     }
     if(typeof body.url!=='string')return res.status(400).json({error:'Informe um link de marketplace suportado.'});
     let pageUrl=safeUrl(body.url,true);

@@ -57,4 +57,4 @@ shoppingItems:[
 purchaseHistory:[
 {id:'mp1',name:'Leite',quantity:6,unit:'L',category:'Alimentos',frequentItemId:'mf4',originalItemId:null,purchasedAt:d(4)+'T10:30:00.000Z'},
 {id:'mp2',name:'Feijão',quantity:1,unit:'kg',category:'Alimentos',frequentItemId:'mf2',originalItemId:null,purchasedAt:d(9)+'T14:00:00.000Z'},
-{id:'mp3',name:'Detergente',quantity:2,unit:'un',category:'Limpeza',frequentItemId:'mf7',originalItemId:null,purchasedAt:d(16)+'T09:15:00.000Z'}],referencePrices:[]}});
+{id:'mp3',name:'Detergente',quantity:2,unit:'un',category:'Limpeza',frequentItemId:'mf7',originalItemId:null,purchasedAt:d(16)+'T09:15:00.000Z'}],referencePrices:[],referenceStores:[]}});

@@ -7,7 +7,7 @@ export const stamp=()=>today()+'T'+new Date().toTimeString().slice(0,8);
 export const currentYM=()=>today().slice(0,7);
 export const ymKey=(d:Date)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
 
-export const emptyMarket=():MarketState=>({frequentItems:[],shoppingItems:[],purchaseHistory:[],referencePrices:[]});
+export const emptyMarket=():MarketState=>({frequentItems:[],shoppingItems:[],purchaseHistory:[],referencePrices:[],referenceStores:[]});
 
 export const MKT_CATS=['Alimentos','Bebidas','Limpeza','Higiene pessoal','Cuidados com a casa','Outros'];
 export const MKT_UNITS=[['un','un'],['kg','kg'],['g','g'],['L','L'],['ml','ml'],['pct','pacote'],['cx','caixa'],['dz','dúzia']] as const;
@@ -90,7 +90,8 @@ export const fmtDateTime=(iso:string)=>new Date(iso).toLocaleString('pt-BR',{day
 /* ---------- Preços de referência ---------- */
 export const addReferencePrice=(m:MarketState,input:Omit<ReferencePrice,'id'|'createdAt'|'updatedAt'>):MarketState=>{
   const now=stamp();const record:ReferencePrice={...input,id:uid(),createdAt:now,updatedAt:now};
-  return{...m,referencePrices:[record,...(m.referencePrices??[])]};
+  const store=input.store.trim();const referenceStores=[...(m.referenceStores??[])];if(store&&!referenceStores.some(s=>s.toLocaleLowerCase('pt-BR')===store.toLocaleLowerCase('pt-BR')))referenceStores.unshift(store);
+  return{...m,referencePrices:[record,...(m.referencePrices??[])],referenceStores};
 };
-export const updateReferencePrice=(m:MarketState,id:string,patch:Omit<ReferencePrice,'id'|'createdAt'|'updatedAt'>):MarketState=>({...m,referencePrices:(m.referencePrices??[]).map(p=>p.id===id?{...p,...patch,updatedAt:stamp()}:p)});
+export const updateReferencePrice=(m:MarketState,id:string,patch:Omit<ReferencePrice,'id'|'createdAt'|'updatedAt'>):MarketState=>{const store=patch.store.trim();const referenceStores=[...(m.referenceStores??[])];if(store&&!referenceStores.some(s=>s.toLocaleLowerCase('pt-BR')===store.toLocaleLowerCase('pt-BR')))referenceStores.unshift(store);return{...m,referencePrices:(m.referencePrices??[]).map(p=>p.id===id?{...p,...patch,updatedAt:stamp()}:p),referenceStores}};
 export const removeReferencePrice=(m:MarketState,id:string):MarketState=>({...m,referencePrices:(m.referencePrices??[]).filter(p=>p.id!==id)});
