@@ -81,7 +81,7 @@ function ReferencePriceModal({record,stores,onClose,onSave}:{record:ReferencePri
         {showImageLink&&imageLink.startsWith('https://')&&<small className="ref-image-link-hint">O link ser&aacute; validado e a imagem salva junto com o registro.</small>}
         <small>Arquivo JPG, PNG ou WebP: at&eacute; 3 MB &middot; link: at&eacute; 5 MB</small><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>{const file=e.target.files?.[0];if(file){setImageFile(file);setImageLink('');setShowImageLink(false);setImageUrl(URL.createObjectURL(file))}}}/>
       </div>
-      <div className="ref-form-actions ref-full"><button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Cancelar</button><button className="btn" disabled={busy}>{busy?'Salvando...':record?'Salvar altera&ccedil;&otilde;es':'Salvar pre&ccedil;o'}</button></div>
+      <div className="ref-form-actions ref-full"><button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Cancelar</button><button className="btn" disabled={busy}>{busy?'Salvando...':record?'Salvar altera\u00e7\u00f5es':'Salvar pre\u00e7o'}</button></div>
     </form>
   </Modal>;
 }
