@@ -46,7 +46,7 @@ export default function MarketReferencePrices(){
 
     {filtered.length?<div className="ref-grid">{filtered.map(record=><article className="ref-card" key={record.id}>
       <div className="ref-card-main"><div className="ref-product-image">{record.imageUrl?<img src={record.imageUrl} alt={record.name} loading="lazy" onError={e=>{e.currentTarget.style.display='none'}}/>:<div className="ref-image-placeholder"><PackageOpen size={27}/></div>}</div>
-        <div className="ref-product-info"><h2 title={record.name}>{record.name}</h2><div className="ref-category-line">{record.category&&<span className="ref-category" style={{'--ref-cat':categoryColor(record.category)} as CSSProperties}>{record.category}</span>}{record.subcategory&&<span className="ref-subcategory">{record.subcategory}</span>}</div>
+        <div className="ref-product-info"><h2 title={record.name}>{record.name}</h2><div className="ref-category-line">{record.category&&<span className="ref-category" style={{'--ref-cat':categoryColor(record.category)} as CSSProperties}>{record.category}</span>}{record.subcategory&&<span className="ref-subcategory" title={record.subcategory}>{record.subcategory}</span>}</div>
           <div className="ref-meta"><span><Store size={14}/>{record.store}</span><span><CalendarDays size={14}/>{dateLabel(record.date)}</span></div>
         </div><strong className="ref-price">{brl(record.price)}</strong>
       </div>
