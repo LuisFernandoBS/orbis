@@ -1,4 +1,4 @@
-import type {FrequentItem,MarketState,PurchaseHistory,ShoppingItem,MarketPeriod} from '../types';
+import type {FrequentItem,MarketState,PurchaseHistory,ShoppingItem,MarketPeriod,ReferencePrice} from '../types';
 import {today} from '../utils';
 import {uid} from '../store';
 
@@ -7,7 +7,7 @@ export const stamp=()=>today()+'T'+new Date().toTimeString().slice(0,8);
 export const currentYM=()=>today().slice(0,7);
 export const ymKey=(d:Date)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
 
-export const emptyMarket=():MarketState=>({frequentItems:[],shoppingItems:[],purchaseHistory:[]});
+export const emptyMarket=():MarketState=>({frequentItems:[],shoppingItems:[],purchaseHistory:[],referencePrices:[]});
 
 export const MKT_CATS=['Alimentos','Bebidas','Limpeza','Higiene pessoal','Cuidados com a casa','Outros'];
 export const MKT_UNITS=[['un','un'],['kg','kg'],['g','g'],['L','L'],['ml','ml'],['pct','pacote'],['cx','caixa'],['dz','dúzia']] as const;
@@ -86,3 +86,11 @@ export const removeFrequent=(m:MarketState,id:string):MarketState=>({...m,freque
 /* ---------- Histórico ---------- */
 export const removePurchase=(m:MarketState,id:string):MarketState=>({...m,purchaseHistory:m.purchaseHistory.filter(p=>p.id!==id)});
 export const fmtDateTime=(iso:string)=>new Date(iso).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+
+/* ---------- Preços de referência ---------- */
+export const addReferencePrice=(m:MarketState,input:Omit<ReferencePrice,'id'|'createdAt'|'updatedAt'>):MarketState=>{
+  const now=stamp();const record:ReferencePrice={...input,id:uid(),createdAt:now,updatedAt:now};
+  return{...m,referencePrices:[record,...(m.referencePrices??[])]};
+};
+export const updateReferencePrice=(m:MarketState,id:string,patch:Omit<ReferencePrice,'id'|'createdAt'|'updatedAt'>):MarketState=>({...m,referencePrices:(m.referencePrices??[]).map(p=>p.id===id?{...p,...patch,updatedAt:stamp()}:p)});
+export const removeReferencePrice=(m:MarketState,id:string):MarketState=>({...m,referencePrices:(m.referencePrices??[]).filter(p=>p.id!==id)});

@@ -17,7 +17,8 @@ export interface Task{id:string;objectiveId:string;name:string;desc:string;prior
 export interface FrequentItem{id:string;name:string;category:string;defaultQuantity:number|null;defaultUnit:string|null;createdAt:string;updatedAt:string}
 export interface ShoppingItem{id:string;name:string;quantity:number|null;unit:string|null;category:string;notes:string;period:MarketPeriod;periodMonth:string|null;frequentItemId:string|null;createdAt:string;updatedAt:string}
 export interface PurchaseHistory{id:string;name:string;quantity:number|null;unit:string|null;category:string;frequentItemId:string|null;originalItemId:string|null;purchasedAt:string}
-export interface MarketState{frequentItems:FrequentItem[];shoppingItems:ShoppingItem[];purchaseHistory:PurchaseHistory[]}
+export interface ReferencePrice{id:string;name:string;price:number;store:string;category:string;date:string;imageUrl?:string;createdAt:string;updatedAt:string}
+export interface MarketState{frequentItems:FrequentItem[];shoppingItems:ShoppingItem[];purchaseHistory:PurchaseHistory[];referencePrices:ReferencePrice[]}
 export interface Objective{id:string;name:string;desc:string;category:string;priority:Priority;startDate:string;dueDate:string|null;status:ObjStatus;favorite:boolean;archived:boolean;completedAt:string|null;createdAt:string}
 export interface PlanningActivity{id:string;type:string;desc:string;date:string;objectiveId:string|null}
 export interface PlanningState{objectives:Objective[];tasks:Task[];customCategories:string[];activities:PlanningActivity[]}
