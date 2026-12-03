@@ -1,8 +1,8 @@
 import {useState,useRef} from 'react';
-import {Plus,Search,ShoppingCart,CheckCircle2,CalendarDays,Repeat,Check,Trash2,Pencil} from 'lucide-react';
+import {Plus,Search,ShoppingCart,CheckCircle2,CalendarDays,Repeat,Check,Trash2,Pencil,Store,ChevronRight} from 'lucide-react';
 import {useStore,set} from '../../store';
 import {Stat,Empty,toast} from '../../components/ui';
-import {mktStats,addShoppingItem,bumpQuantity,purchaseItem,removeItem,fmtQty,MKT_CATS} from '../../services/market';
+import {mktStats,addShoppingItem,bumpQuantity,purchaseItem,removeItem,fmtQty,MKT_CATS,groupMarketItems} from '../../services/market';
 import {catStyle,DupeModal,ItemModal} from './shared';
 
 export default function MarketList(){
@@ -23,6 +23,7 @@ const filtered=m.shoppingItems.filter(i=>{
   if(catFilter&&i.category!==catFilter)return false;
   return true;
 });
+const groups=groupMarketItems(filtered);
 
 const handleQuickAdd=(e:React.FormEvent)=>{
   e.preventDefault();
@@ -41,7 +42,7 @@ const handleQuickAdd=(e:React.FormEvent)=>{
 
 return <>
 <div className="phead">
-<div><h1>Lista de Compras</h1><p className="sub">Adicione e organize rapidamente o que precisa comprar</p></div>
+<div><h1>Lista de Compras</h1><p className="sub">Agrupe os produtos por seção do mercado para encontrar itens próximos com mais facilidade.</p></div>
 </div>
 
 <div className="grid mktgrid">
@@ -72,8 +73,10 @@ return <>
 </div>
 
 {filtered.length?(
-<div style={{display:'grid',gap:8}}>
-{filtered.map(i=>{
+<div className="mkt-aisle-groups">
+{groups.map(group=><section key={group.category+'\u0000'+group.subcategory} className="mkt-aisle-group">
+<div className="mkt-aisle-heading"><div><small><Store size={13}/>Seção de mercado</small><h2>{group.category}{group.subcategory&&<><ChevronRight size={15}/>{group.subcategory}</>}</h2></div><span>{group.items.length}</span></div>
+<div style={{display:'grid',gap:8}}>{group.items.map(i=>{
   const qtyStr=fmtQty(i.quantity,i.unit);
   const isMonth=i.period==='current_month';
   return <div key={i.id} className="card item m-item between" style={{padding:'10px 14px',margin:0}}>
@@ -85,6 +88,7 @@ return <>
 <span className="m-name"><b>{i.name}</b>{qtyStr&&<small className="m-qty"> · {qtyStr}</small>}</span>
 <div className="row" style={{margin:0,gap:6}}>
 {i.category&&<span className="badge cat" style={catStyle(i.category)}>{i.category}</span>}
+{i.subcategory&&<span className="badge m-subcategory">{i.subcategory}</span>}
 {isMonth&&<span className="badge" style={{color:'var(--aqua)'}}>Este mês</span>}
 {i.notes&&<small className="m-note">{i.notes}</small>}
 </div>
@@ -96,6 +100,7 @@ return <>
 </div>
 </div>;
 })}
+</div></section>)}
 </div>
 ):(
 <Empty text={q||catFilter?'Nenhum produto encontrado com esses filtros.':'Sua lista de compras está vazia. Adicione acima!'}/>

@@ -1,8 +1,8 @@
 import {useState,useRef} from 'react';
-import {Plus,Search,CalendarDays,Check,Trash2,Pencil,ArrowDownToLine} from 'lucide-react';
+import {Plus,Search,CalendarDays,Check,Trash2,Pencil,ArrowDownToLine,Store,ChevronRight} from 'lucide-react';
 import {useStore,set} from '../../store';
 import {toast} from '../../components/ui';
-import {addShoppingItem,bumpQuantity,purchaseItem,removeItem,bringMonthBacklog,fmtQty,currentYM} from '../../services/market';
+import {addShoppingItem,bumpQuantity,purchaseItem,removeItem,bringMonthBacklog,fmtQty,currentYM,groupMarketItems} from '../../services/market';
 import {catStyle,DupeModal,ItemModal} from './shared';
 
 export default function MarketMonth(){
@@ -22,6 +22,7 @@ export default function MarketMonth(){
     if(q&&!i.name.toLowerCase().includes(q.toLowerCase()))return false;
     return true;
   });
+  const groups=groupMarketItems(filtered);
 
   const handleQuickAdd=(e:React.FormEvent)=>{
     e.preventDefault();
@@ -77,8 +78,10 @@ export default function MarketMonth(){
     </div>
 
     {filtered.length?(
-      <div style={{display:'grid',gap:8}}>
-        {filtered.map(i=>{
+      <div className="mkt-aisle-groups">
+        {groups.map(group=><section key={group.category+'\u0000'+group.subcategory} className="mkt-aisle-group">
+        <div className="mkt-aisle-heading"><div><small><Store size={13}/>Seção de mercado</small><h2>{group.category}{group.subcategory&&<><ChevronRight size={15}/>{group.subcategory}</>}</h2></div><span>{group.items.length}</span></div>
+        <div style={{display:'grid',gap:8}}>{group.items.map(i=>{
           const qtyStr=fmtQty(i.quantity,i.unit);
           return <div key={i.id} className="card item m-item between" style={{padding:'10px 14px',margin:0}}>
             <div className="row" style={{margin:0,flex:1,minWidth:0}}>
@@ -89,6 +92,7 @@ export default function MarketMonth(){
                 <span className="m-name"><b>{i.name}</b>{qtyStr&&<small className="m-qty"> · {qtyStr}</small>}</span>
                 <div className="row" style={{margin:0,gap:6}}>
                   {i.category&&<span className="badge cat" style={catStyle(i.category)}>{i.category}</span>}
+                  {i.subcategory&&<span className="badge m-subcategory">{i.subcategory}</span>}
                   {i.notes&&<small className="m-note">{i.notes}</small>}
                 </div>
               </div>
@@ -98,7 +102,7 @@ export default function MarketMonth(){
               <button className="ib danger" title="Excluir" onClick={()=>{set(st=>({...st,market:removeItem(st.market,i.id)}));toast('Item removido')}}><Trash2 size={16}/></button>
             </div>
           </div>;
-        })}
+        })}</div></section>)}
       </div>
     ):(
       <div className="empty">

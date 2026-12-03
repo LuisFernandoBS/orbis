@@ -2,7 +2,7 @@ import {useState,useRef} from 'react';
 import {Plus,Search,ShoppingBag,Trash2,Pencil,Check} from 'lucide-react';
 import {useStore,set} from '../../store';
 import {Modal,Confirm,toast,fd} from '../../components/ui';
-import {MKT_CATS,MKT_UNITS,fmtQty,addFrequent,updateFrequent,removeFrequent,addFromFrequent,bumpQuantity} from '../../services/market';
+import {MKT_CATS,MKT_UNITS,fmtQty,addFrequent,updateFrequent,removeFrequent,addFromFrequent,bumpQuantity,subcategoriesFor} from '../../services/market';
 import {catStyle,DupeModal} from './shared';
 
 export default function MarketFrequent(){
@@ -49,6 +49,7 @@ export default function MarketFrequent(){
               <div className="row" style={{margin:0,gap:8}}>
                 <span className="m-name" style={{fontSize:'1.05rem'}}><b>{i.name}</b></span>
                 {i.category&&<span className="badge cat" style={catStyle(i.category)}>{i.category}</span>}
+                {i.subcategory&&<span className="badge m-subcategory">{i.subcategory}</span>}
               </div>
               {qtyStr&&<small className="m-qty" style={{color:'var(--mut)'}}>Padrão: {qtyStr}</small>}
             </div>
@@ -88,7 +89,9 @@ function FrequentModal({id,onClose}:{id:string|null;onClose:()=>void}){
   const s=useStore();
   const it=id?s.market.frequentItems.find(x=>x.id===id):null;
   const [del,setDel]=useState(false);
+  const [category,setCategory]=useState(it?.category??'');
   const allCats=[...new Set([...MKT_CATS,...s.market.frequentItems.map(i=>i.category).filter(Boolean)])];
+  const allSubcategories=subcategoriesFor(category,s.market.frequentItems.map(i=>i.subcategory??''));
 
   return <>
     <Modal title={it?'Editar item frequente':'Novo item frequente'} onClose={onClose}>
@@ -98,10 +101,10 @@ function FrequentModal({id,onClose}:{id:string|null;onClose:()=>void}){
         const name=f.name.trim();
         if(!name)return;
         if(it){
-          set(st=>({...st,market:updateFrequent(st.market,it.id,{name,category:f.category,defaultQuantity:q&&q>0?q:null,defaultUnit:f.defaultUnit||null})}));
+          set(st=>({...st,market:updateFrequent(st.market,it.id,{name,category:f.category,subcategory:f.subcategory.trim(),defaultQuantity:q&&q>0?q:null,defaultUnit:f.defaultUnit||null})}));
           toast('Item frequente atualizado');
         }else{
-          const res=addFrequent(s.market,{name,category:(f.category as string)||'',defaultQuantity:q&&q>0?q:null,defaultUnit:(f.defaultUnit as string)||null});
+          const res=addFrequent(s.market,{name,category:(f.category as string)||'',subcategory:f.subcategory.trim(),defaultQuantity:q&&q>0?q:null,defaultUnit:(f.defaultUnit as string)||null});
           if(res.dupe){
             toast('Este produto já existe no catálogo');
           }else{
@@ -114,7 +117,8 @@ function FrequentModal({id,onClose}:{id:string|null;onClose:()=>void}){
         <label style={{gridColumn:'1/-1'}}>Nome *<input name="name" required defaultValue={it?.name??''}/></label>
         <label>Quantidade padrão<input name="defaultQuantity" inputMode="decimal" defaultValue={it?.defaultQuantity??''}/></label>
         <label>Unidade padrão<select name="defaultUnit" defaultValue={it?.defaultUnit??''}><option value="">Nenhuma</option>{MKT_UNITS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-        <label style={{gridColumn:'1/-1'}}>Categoria<input name="category" list="mktcats" defaultValue={it?.category??''}/><datalist id="mktcats">{allCats.map(c=><option key={c} value={c}/>)}</datalist></label>
+        <label style={{gridColumn:'1/-1'}}>Categoria<input name="category" list="mktcats" value={category} onChange={e=>setCategory(e.target.value)}/><datalist id="mktcats">{allCats.map(c=><option key={c} value={c}/>)}</datalist></label>
+        <label style={{gridColumn:'1/-1'}}>Subcategoria / seção<input name="subcategory" list="mkt-subcats" defaultValue={it?.subcategory??''} placeholder="Ex.: Leites e derivados"/><datalist id="mkt-subcats">{allSubcategories.map(c=><option key={c} value={c}/>)}</datalist></label>
         <div className="between" style={{gridColumn:'1/-1',marginTop:6}}>
           {it?<button type="button" className="btn ghost danger" onClick={()=>setDel(true)}><Trash2 size={16}/>Excluir</button>:<div/>}
           <div className="row" style={{margin:0}}><button type="button" className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn">Salvar</button></div>
